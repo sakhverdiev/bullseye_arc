@@ -1,0 +1,50 @@
+name: Build iOS Unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-ios:
+    name: Build Unsigned IPA (macOS)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Verify Flutter & Xcode versions
+        run: |
+          flutter --version
+          xcodebuild -version
+
+      - name: Install Dart dependencies
+        run: flutter pub get
+
+      - name: Run Flutter tests
+        run: flutter test
+
+      - name: Build iOS release (no codesign)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA
+        run: |
+          rm -rf Payload BullseyeArc-v1.0.0-unsigned.ipa
+          mkdir -p Payload
+          cp -a build/ios/iphoneos/Runner.app Payload/Runner.app
+          zip -r -y -9 BullseyeArc-v1.0.0-unsigned.ipa Payload
+          ls -lh BullseyeArc-v1.0.0-unsigned.ipa
+
+      - name: Upload Unsigned IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BullseyeArc-iOS-Unsigned-IPA
+          path: BullseyeArc-v1.0.0-unsigned.ipa
+          retention-days: 30

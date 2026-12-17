@@ -1,0 +1,55 @@
+workflows:
+  ios-app-store:
+    name: Bullseye Arc — iOS App Store (.ipa)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: codemagic
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.bullseyearc.bullseyeArc
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Get Flutter packages
+        script: flutter pub get
+      - name: Analyze & Test
+        script: |
+          flutter analyze
+          flutter test
+      - name: Set up code signing settings on Xcode project
+        script: xcode-project use-profiles
+      - name: Build signed IPA for App Store
+        script: |
+          flutter build ipa --release \
+            --build-name=1.0.0 \
+            --build-number=$(($(app-store-connect get-latest-testflight-build-number "$APP_ID") + 1)) \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+
+  android-play-store:
+    name: Bullseye Arc — Android Google Play (.aab)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      android_signing:
+        - bullseye_upload_keystore
+      flutter: stable
+    scripts:
+      - name: Get Flutter packages
+        script: flutter pub get
+      - name: Analyze & Test
+        script: |
+          flutter analyze
+          flutter test
+      - name: Build signed Android App Bundle
+        script: flutter build appbundle --release
+    artifacts:
+      - build/app/outputs/**/*.aab
